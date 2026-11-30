@@ -1,0 +1,277 @@
+=====================================================================================
+ATIVIDADE 2 - MINERAÇÃO DE DADOS (PPGCC UNESP)
+Plano de execução e passo a passo
+Dupla: Gabriel M. Brum e Pedro H. M. Gatti
+Versão: 30/11/2026 (rascunho para validação da dupla)
+=====================================================================================
+
+Como usar este arquivo
+---------------------
+- A Seção 3 diz o que já está pronto e como conferir.
+- A Seção 4 lista as decisões que PRECISAM DE VALIDAÇÃO. Marque [x] concordo,
+  ou escreva a alteração ao lado.
+- A Seção 5 é o passo a passo do que falta. O campo "Responsável" está em aberto
+  para dividirmos.
+
+
+-------------------------------------------------------------------------------------
+1. O QUE O ENUNCIADO PEDE
+-------------------------------------------------------------------------------------
+- Escolher um tema e um dataset.
+- Aplicar pelo menos duas técnicas e comparar com a avaliação adequada.
+- Entregar código + relatório (análises e discussões).
+- Tema escolhido: DETECÇÃO DE OUTLIERS, fazendo algo diferente do notebook da aula.
+  Aqui o "algo diferente" é usar vídeo (frames) em vez de dados tabulares.
+- Referências-base:
+  (a) slides da aula: Tan, Steinbach, Karpatne e Kumar, cap. 9 "Anomaly Detection";
+  (b) survey: Abdalla et al., "Video anomaly detection in 10 years: a survey and
+      outlook", Neural Computing and Applications, 2025.
+- Proposta: uma técnica dos slides e uma técnica do survey, no mesmo dataset.
+
+
+-------------------------------------------------------------------------------------
+2. DIVISÃO DE TAREFAS
+-------------------------------------------------------------------------------------
+Etapa 1  Coleta da base e leitura dos rótulos ........ Pedro   (FEITA, falta validar)
+Etapa 2  Análise exploratória da base ................ a definir
+Etapa 3  Técnica A (slides): descritores + LOF/IF .... a definir
+Etapa 4  Técnica B (survey): autoencoder ............. a definir
+Etapa 5  Avaliação e comparação ...................... a definir
+Etapa 6  Relatório LaTeX ............................. a definir (sugestão: os dois)
+Etapa 7  Revisão cruzada e entrega ................... os dois
+
+Sugestão de divisão: cada um implementa uma técnica (3 ou 4) e revisa a do outro.
+A etapa 5 depende das duas, então fazemos juntos.
+
+
+-------------------------------------------------------------------------------------
+3. ESTADO ATUAL: ETAPA 1 (COLETA E RÓTULOS) - PRONTA
+-------------------------------------------------------------------------------------
+Arquivos:
+  etl/download_ucsd.py   baixa e extrai o dataset em data/raw/
+  src/ucsd.py            lê os frames e monta o rótulo por frame
+  src/checar_base.py     confere contagens e rótulos (para a validação)
+  src/01_visualizacao_dados.ipynb
+                         visualiza frames, rótulos e máscaras; figuras em
+                         figuras/01_dados/ (adianta parte da etapa 2)
+
+3.1 Dataset: UCSD Anomaly Detection, subconjunto Ped2
+  - Fonte oficial: http://www.svcl.ucsd.edu/projects/anomaly/
+    Arquivo: UCSD_Anomaly_Dataset.tar.gz (cerca de 740 MB; traz Ped1 e Ped2).
+  - Câmera fixa filmando uma calçada. Normal = pedestres andando.
+    Anomalia = bicicleta, skate, carrinho, pessoa fora da calçada.
+  - Frames em tons de cinza, 240 x 360 px, arquivos .tif.
+  - Treino: 16 vídeos, 2.550 frames, todos normais.
+  - Teste: 12 vídeos, 2.010 frames, dos quais 1.648 (82,0%) são anômalos.
+
+3.2 Como os rótulos são lidos
+  - Rótulo por frame (0 = normal, 1 = anômalo): vem do arquivo oficial
+    Test/UCSDped2.m, que traz uma linha por vídeo de teste no formato
+        TestVideoFile{end+1}.gt_frame = [a:b];
+    Os frames a até b (contados a partir de 1, inclusive) são anômalos.
+  - Máscaras por pixel (pastas TestXXX_gt): marcam ONDE está a anomalia.
+    Servem só para conferência e para figuras de localização.
+  - Os frames e rótulos ficam em cache em data/processed/ped2_frames.npz,
+    para não reler as imagens a cada execução.
+
+3.3 Rótulos por vídeo de teste (saída do src/checar_base.py)
+  vídeo    frames  anômalos     %   intervalo   máscara bate?
+  Test001     180       120   67%   61-180      sim
+  Test002     180        86   48%   95-180      sim
+  Test003     150       146   97%   1-146       sim
+  Test004     180       150   83%   31-180      sim
+  Test005     150       129   86%   1-129       sim
+  Test006     180       159   88%   1-159       sim
+  Test007     180       135   75%   46-180      sim
+  Test008     180       180  100%   1-180       sim
+  Test009     120       120  100%   1-120       sim
+  Test010     150       150  100%   1-150       sim
+  Test011     180       180  100%   1-180       sim
+  Test012     180        93   52%   88-180      sim
+  -> Os intervalos do UCSDped2.m batem com as máscaras em 100% dos frames.
+
+3.4 Como reproduzir e validar (a partir de mineracao_dados/atividade_2)
+    pip install -r requirements.txt     # para a etapa 1 bastam numpy e pillow
+    python etl/download_ucsd.py         # baixa ~740 MB e extrai em data/raw/
+    python src/checar_base.py           # deve terminar com "BASE OK"
+
+  Checklist de validação da etapa 1 (Gabriel):
+  [ ] o download e a extração rodaram sem erro
+  [ ] checar_base.py imprimiu "BASE OK" e a tabela da Seção 3.3
+  [ ] abriu 2 ou 3 frames anômalos e conferiu visualmente o intervalo
+      (ex.: Test001, frame 61 em diante: deve aparecer o objeto anômalo)
+  [ ] concorda com o Ped2 como dataset (ver decisão D2 abaixo)
+
+
+-------------------------------------------------------------------------------------
+4. DECISÕES QUE PRECISAM DE VALIDAÇÃO
+-------------------------------------------------------------------------------------
+D1 [ ] Tema: detecção de outliers em vídeo. Objeto analisado = frame (ou região do
+       frame). Outlier = frame com evento fora do padrão da cena.
+
+D2 [ ] Dataset: UCSD Ped2, porque:
+       - é pequeno (cerca de 4.500 frames) e roda num notebook com GPU de 4 GB;
+       - tem rótulo oficial por frame e máscaras por pixel;
+       - é o benchmark mais citado no survey, o que permite comparar com a
+         literatura (Hasan et al. 2016 reportam AUC de cerca de 0,90).
+       Alternativas descartadas: CUHK Avenue (maior, rótulos menos práticos),
+       ShanghaiTech (cerca de 300 mil frames, pesado demais), UCF-Crime (rótulo
+       fraco, por vídeo).
+
+D3 [ ] Cenário semissupervisionado (novelty detection): os modelos são ajustados
+       SÓ com vídeos normais. Nenhum frame de teste é usado para ajustar nada.
+
+D4 [ ] Divisão:
+         treino    = Train001-Train013 (2.100 frames normais)
+         validação = Train014-Train016 (450 frames normais): escolher a época
+                     do autoencoder e o limiar de decisão
+         teste     = Test001-Test012 (só para medir)
+
+D5 [ ] Técnica A (slides, cap. 9): LOF (Local Outlier Factor), com Isolation
+       Forest como segunda técnica dos slides para referência.
+       Entrada: descritores de movimento e aparência (HOG/HOF) por célula do frame.
+
+D6 [ ] Técnica B (survey, seção de métodos por reconstrução): autoencoder
+       convolucional no estilo de Hasan et al. (2016), "Learning temporal
+       regularity in video sequences". O escore é o erro de reconstrução.
+
+D7 [ ] Avaliação principal: AUC-ROC por frame, o protocolo padrão do Ped2.
+       Complementares: AP, EER, FPR/FNR/F1 num limiar fixado na validação,
+       intervalo de confiança por bootstrap reamostrando vídeos.
+
+D8 [ ] Reportar a AUC de duas formas: com os escores brutos e com os escores
+       normalizados por vídeo (min-max). A segunda é a mais usada na literatura
+       do Ped2, mas usa o vídeo inteiro (não é tempo real). Discutir a diferença.
+
+D9 [ ] SEED = 42 em tudo que for aleatório.
+
+
+-------------------------------------------------------------------------------------
+5. PASSO A PASSO DO QUE FALTA
+-------------------------------------------------------------------------------------
+Para cada etapa: o que fazer, onde fica o código, o que sai e quando está pronta.
+
+ETAPA 2 - Análise exploratória (Responsável: ______)
+  Fazer:
+   - mostrar frames normais e anômalos lado a lado, com a máscara sobreposta;
+   - gráfico da proporção de frames anômalos por vídeo de teste (Seção 3.3);
+   - observar o tamanho típico da anomalia (fração da imagem coberta pela
+     máscara), o que motiva escores locais em vez de globais.
+  Onde: início do notebook src/atividade2_deteccao_outliers.ipynb
+  Sai: figura de amostras e figura de rótulos por vídeo (tex/img/).
+  Pronta quando: as figuras estiverem no relatório, na seção de Dataset.
+
+ETAPA 3 - Técnica A: descritores + LOF / Isolation Forest (Responsável: ______)
+  3.1 Descritores (src/features.py):
+   - dividir cada frame de 240x360 numa grade de 8x12 células de 30x30 px
+     (96 células por frame);
+   - para cada célula, um vetor de 20 dimensões resumindo uma janela de 5 frames:
+       HOF (8): histograma das direções do fluxo óptico (Farnebäck, OpenCV),
+                ponderado pela velocidade;
+       velocidade média e máxima (2);
+       HOG (9): histograma das orientações de gradiente no frame t (aparência);
+       diferença média entre frames consecutivos (1);
+   - aplicar log1p (caudas pesadas) e padronizar (StandardScaler ajustado no
+     treino). São cerca de 200 mil vetores de treino (2.100 frames x 96 células).
+  3.2 Detectores (scikit-learn):
+   - LOF com novelty=True e k = 20 vizinhos. Ajustar numa amostra de cerca de
+     60 mil vetores: o LOF calcula distâncias entre todos os pares e com
+     200 mil fica lento;
+   - Isolation Forest com 200 árvores.
+  3.3 Escore do frame = maior escore entre as 96 células (a anomalia ocupa uma
+      parte pequena da imagem; a média diluiria o sinal).
+  Sai: escore por frame de teste e de validação, para cada detector.
+  Pronta quando: os escores estiverem salvos e houver uma checagem rápida de AUC.
+  Estimativa: alguns minutos de CPU (fluxo óptico é a parte mais cara).
+  Análise extra: sensibilidade do LOF a k (5, 10, 20, 50, 100, 200), apresentada
+  como análise pós-hoc, sem escolher k pelo teste.
+
+ETAPA 4 - Técnica B: autoencoder convolucional (Responsável: ______)
+  (src/cae.py, PyTorch)
+   - reduzir os frames para 128x192 (GPU de 4 GB) e empilhar 10 frames
+     consecutivos como 10 canais da entrada;
+   - encoder: 4 convoluções com stride 2 (10 -> 64 -> 128 -> 256 -> 128
+     canais, gargalo 128x8x12) + BatchNorm + ReLU; decoder espelhado com
+     ConvTranspose e Sigmoid na saída;
+   - perda: MSE entre a entrada e a reconstrução; Adam (lr 1e-3, decaimento
+     cosseno, weight decay 1e-5), 30 épocas, batch 16;
+   - aumento de dados como no artigo: janelas que pulam 1, 2 ou 3 frames;
+   - guardar a época com o menor MSE de validação;
+   - treinar com 3 sementes (42, 43, 44) e reportar média e desvio.
+  Escores:
+   - mapa de erro por pixel de cada frame (média das janelas que contêm o frame);
+   - CAE (frame): soma do erro no frame, como em Hasan et al.;
+   - CAE (célula): maior erro médio entre células de 16x16 px, a mesma
+     agregação local da técnica A, para uma comparação justa.
+  Sai: modelos em modelos/, curva de aprendizado, escores por frame.
+  Pronta quando: as 3 sementes estiverem treinadas e a curva não mostrar
+  overfitting forte.
+  Estimativa: cerca de 10 min de GPU por semente.
+
+ETAPA 5 - Avaliação e comparação (Responsável: os dois) - src/avaliacao.py
+   - suavizar os escores com média móvel de 9 frames (uma anomalia dura vários
+     frames; um pico isolado tende a ser ruído);
+   - AUC-ROC por frame, bruta e normalizada por vídeo (D8);
+   - AP e EER;
+   - limiar = percentil 95 dos escores da validação (alvo de cerca de 5% de
+     alarmes falsos). No teste, medir FPR, FNR, precisão, recall e F1;
+   - bootstrap de 2.000 reamostragens por VÍDEO (não por frame, porque frames
+     do mesmo vídeo são dependentes) para o IC 95% da diferença de AUC entre
+     métodos;
+   - AUC por vídeo; vídeos 100% anômalos (Test008-Test011) não têm AUC própria;
+   - tempo de cada etapa (descritores, ajuste, pontuação, treino).
+  Sai: tabelas em resultados/*.csv e figuras (ROC, curvas de escore no tempo,
+  histogramas, mapa de localização).
+
+ETAPA 6 - Relatório LaTeX (tex/main.tex, mesmo formato da atividade 1)
+  Seções: Introdução; Dataset; Metodologia (as duas técnicas + protocolo);
+  Resultados; Discussão; Conclusão; Referências (referencias.bib).
+  Pontos que a discussão precisa cobrir:
+   - qual método ganha em cada protocolo (bruto x normalizado) e por quê;
+   - se a diferença é significativa (IC do bootstrap);
+   - se o limiar escolhido na validação se mantém no teste;
+   - comparação honesta com a literatura e o que foi simplificado;
+   - custo computacional de cada técnica.
+
+ETAPA 7 - Revisão cruzada e entrega
+  [ ] quem não implementou cada técnica roda o notebook do zero e confere os
+      números
+  [ ] o notebook executa de ponta a ponta sem erro
+  [ ] os números do relatório batem com os CSVs de resultados/
+  [ ] o PDF compila sem referências quebradas
+  [ ] postar código + relatório
+
+
+-------------------------------------------------------------------------------------
+6. CUIDADOS E RISCOS CONHECIDOS
+-------------------------------------------------------------------------------------
+- Vazamento: nada (hiperparâmetro, limiar, época) pode ser escolhido olhando o
+  teste. Tudo que for escolhido depois de ver o teste vai para o relatório como
+  "análise de sensibilidade".
+- Desbalanceamento: 82% do teste é anômalo. Marcar tudo como anômalo já dá
+  F1 = 2 x 0,82 / (1 + 0,82) = 0,90, e a AP também fica alta para qualquer
+  método. A métrica principal deve ser a AUC, e o F1 precisa ser comparado com
+  esse valor trivial.
+- Poucos vídeos de teste (12): as diferenças entre métodos podem não ser
+  significativas. Por isso o bootstrap é por vídeo.
+- Memória: o LOF com todos os vetores de treino e o autoencoder em resolução
+  cheia não cabem bem no hardware. Por isso a subamostragem e a resolução
+  reduzida.
+- O tar original tem arquivos ocultos do macOS (._001.tif). O src/ucsd.py já os
+  ignora.
+
+
+-------------------------------------------------------------------------------------
+7. REFERÊNCIAS PRINCIPAIS
+-------------------------------------------------------------------------------------
+- Abdalla et al. (2025). Video anomaly detection in 10 years: a survey and
+  outlook. Neural Computing and Applications.
+- Tan, Steinbach, Karpatne, Kumar. Introduction to Data Mining, 2a ed., cap. 9.
+- Mahadevan et al. (2010). Anomaly detection in crowded scenes. CVPR.
+  (origem do UCSD)
+- Hasan et al. (2016). Learning temporal regularity in video sequences. CVPR.
+- Breunig et al. (2000). LOF: identifying density-based local outliers. SIGMOD.
+- Liu, Ting, Zhou (2008). Isolation Forest. ICDM.
+- Dalal & Triggs (2005), HOG; Dalal, Triggs, Schmid (2006), HOF.
+- Farnebäck (2003). Two-frame motion estimation based on polynomial expansion.
+=====================================================================================

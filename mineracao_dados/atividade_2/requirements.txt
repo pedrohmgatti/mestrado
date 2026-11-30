@@ -1,0 +1,18 @@
+# Etapa 1 (coleta e rótulos)
+numpy
+pillow
+# notebook de visualização (src/01_visualizacao_dados.ipynb)
+pandas
+matplotlib
+ipykernel
+nbconvert
+
+# Etapas seguintes (ver PLANO_EXECUCAO.txt); PyTorch com CUDA:
+# pip install torch --index-url https://download.pytorch.org/whl/cu124
+# torch>=2.5
+# pandas
+# scipy
+# scikit-learn
+# opencv-python-headless
+# matplotlib
+# ipykernel

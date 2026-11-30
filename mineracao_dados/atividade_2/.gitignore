@@ -1,0 +1,10 @@
+data/
+modelos/
+__pycache__/
+.ipynb_checkpoints/
+.env
+tex/*.aux
+tex/*.log
+tex/*.out
+tex/*.bbl
+tex/*.blg
