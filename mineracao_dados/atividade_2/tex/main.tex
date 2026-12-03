@@ -1,0 +1,69 @@
+\documentclass[11pt, a4paper]{article}
+
+\usepackage[a4paper, margin=2.5cm]{geometry}
+\usepackage[brazil]{babel}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{graphicx}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue!70!black,
+    citecolor=blue!70!black,
+    urlcolor=blue!70!black
+}
+
+\title{Atividade 2 - Mineração de Dados}
+\author{Gabriel M. Brum,  Pedro H. M. Gatti  \\ Programa da Pós-Graduação em Ciência da Computação (PPGCC) - UNESP}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\section{Introdução}
+
+A detecção de \textit{outliers} é a tarefa de identificar amostras que se desviam significativamente do padrão esperado em um conjunto de dados. Estes \textit{outliers} podem pertencer a diferentes domínios, como dados tabulares, imagens, ondas sonoras e vídeos. Neste trabalho, o foco será a detecção de anomalias em vídeos de cenas movimentadas, área a qual tem seu estudo motivado pela ubiquidade de câmeras de segurança em ambientes públicos, os desafios da modelação de ambientes populosos e a importância do monitoramentos dos mesmos em diversos contextos \cite{dataset}.
+
+\section{Materiais e Métodos}
+\label{sec:mat-e-met}
+
+\subsection{\textit{Dataset}}
+
+O conjunto de dados utilizado neste trabalho é o \textit{UCSB Anomaly Detection Dataset}, da Universidade de San Diego. Ele foi coletado a partir de uma câmera fixa posicionada em um ponto elevado, monitorando calçadas de pedestres. A densidade de pedestres é variada, tendo duas possíveis anomalias: (i) circulação de entidades não pedestres, e (ii) pedestres com um movimento anormal, as quais comumente são representadas por ciclistas, skatistas, pessoas correndo ou andando na grama ao redor da calçada \cite{dataset}. 
+Existem dois subconjuntos, em que cada um representa uma cena diferente. A primeira (\textit{Ped1})contém 70 clipes (34 sem anomalis e 36 com anomalias) de grupos de pessoas andando para frente e longe da câmera, com uma pequena distorção de perspectiva causada pela diferença de planos entre a câmera e os pedestres, (Figura \ref{fig:subset1}). A segunda (\textit{Ped2}) é formada por 28 clipes (16 sem anomalias e 12 com anomalias) de pedestres em movimento paralelo ao plano da câmera (Figura \ref{fig:subset2}). Cada clipe foi dividido em 200 \textit{frames}, sendo que cada um é rotulado como normal ou anormal com uma \textit{flag} binária. Além disso, entre os videos com anomalias de \textit{Ped1}, 10 possuem amostras de \textit{ground truth} com máscaras binárias (em nível de pixel) geradas manualmente, identificando regiões anômalas. Já em \textit{Ped2}, todos os vídeos possuem essa máscara de \textit{ground truth}.  
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.75\textwidth]{../figuras/01_dados/exemplos_ped1.png}
+    \caption{Exemplos de \textit{frames} do subconjunto \textit{UCSD Ped1}: um quadro normal do treino (\textit{Train001}) e dois quadros anômalos do teste (\textit{Test003} e \textit{Test019}) com o contorno da máscara de \textit{ground truth} em laranja.}
+    \label{fig:subset1}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.75\textwidth]{../figuras/01_dados/exemplos_ped2.png}
+    \caption{Exemplos de \textit{frames} do subconjunto \textit{UCSD Ped2}: um quadro normal do treino (\textit{Train001}) e dois quadros anômalos do teste (\textit{Test001} e \textit{Test004}) com o contorno da máscara de \textit{ground truth} em laranja.}
+    \label{fig:subset2}
+\end{figure}
+
+\subsection{\textit{Pipeline} de treinamento}
+
+\subsection{Métricas de avaliação}
+
+\subsection{Configuração de Ambiente}
+
+\section{Resultados}
+
+\section{Conclusão}
+
+
+\bibliographystyle{plain}
+\bibliography{referencias}
+
+\end{document}

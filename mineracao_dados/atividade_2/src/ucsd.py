@@ -9,6 +9,7 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 RAW = ROOT / "data" / "raw" / "UCSD_Anomaly_Dataset.v1p2"
+PED1 = RAW / "UCSDped1"
 PED2 = RAW / "UCSDped2"
 CACHE = ROOT / "data" / "processed" / "ped2_frames.npz"
 
@@ -29,9 +30,24 @@ def listar_clipes(split: str) -> list[Path]:
 
 
 def carregar_clipe(pasta: Path) -> np.ndarray:
-    """Frames de um clipe como uint8 (T, 240, 360), tons de cinza."""
+    """Frames de um clipe como uint8 (T, H, W), tons de cinza."""
     frames = [np.asarray(Image.open(f).convert("L")) for f in _imagens(pasta, (".tif",))]
     return np.stack(frames).astype(np.uint8)
+
+
+def carregar_frame(subset: str, split: str, clipe: str, frame_idx: int,
+                   com_mascara: bool = False) -> tuple[np.ndarray, np.ndarray | None]:
+    """Carrega um único frame (0-indexado) de `UCSDped1` ou `UCSDped2` e, opcionalmente, sua máscara."""
+    pasta = RAW / subset / split / clipe
+    arquivos = _imagens(pasta, (".tif",))
+    frame = np.asarray(Image.open(arquivos[frame_idx]).convert("L"), dtype=np.uint8)
+    mascara = None
+    if com_mascara:
+        pasta_gt = pasta.with_name(pasta.name + "_gt")
+        if pasta_gt.exists():
+            arqs_gt = _imagens(pasta_gt, (".bmp", ".png", ".tif"))
+            mascara = np.asarray(Image.open(arqs_gt[frame_idx]).convert("L")) > 0
+    return frame, mascara
 
 
 def intervalos_oficiais() -> list[tuple[int, int]]:

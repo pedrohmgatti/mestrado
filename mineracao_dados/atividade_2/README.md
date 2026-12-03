@@ -1,5 +1,9 @@
 # Atividade 2: Detecção de outliers em vídeo (UCSD Ped2)
 
+Enunciado:
+
+![1796238034448](figuras/1796238034448.png)
+
 Tema: **detecção de outliers**. Os objetos são frames de vídeo de vigilância, e um outlier é um
 frame com um evento fora do padrão da cena (bicicleta, skate, carrinho, pessoa fora da calçada).
 
@@ -8,10 +12,10 @@ O plano completo, com as decisões a validar e o passo a passo, está em
 
 ## Estado
 
-| Etapa | Situação |
-|---|---|
-| 1. Coleta da base e leitura dos rótulos | pronta, aguardando validação |
-| 2 a 7. EDA, técnicas, avaliação, relatório | planejadas (ver plano) |
+| Etapa                                          | Situação                     |
+| ---------------------------------------------- | ------------------------------ |
+| 1. Coleta da base e leitura dos rótulos       | pronta, aguardando validação |
+| 2 a 7. EDA, técnicas, avaliação, relatório | planejadas (ver plano)         |
 
 ## Estrutura atual
 
