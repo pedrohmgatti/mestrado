@@ -109,11 +109,17 @@ Arquivos:
 D1 [ ] Tema: detecção de outliers em vídeo. Objeto analisado = frame (ou região do
        frame). Outlier = frame com evento fora do padrão da cena.
 
-D2 [ ] Dataset: UCSD Ped2, porque:
-       - é pequeno (cerca de 4.500 frames) e roda num notebook com GPU de 4 GB;
-       - tem rótulo oficial por frame e máscaras por pixel;
-       - é o benchmark mais citado no survey, o que permite comparar com a
-         literatura (Hasan et al. 2016 reportam AUC de cerca de 0,90).
+D2 [ ] Dataset e infraestrutura: UCSD Ped2 + Ped1, executando na infra do Kaggle
+       com GPU T4 x2 (15 GB de VRAM cada, cota de 30h/semana):
+       - originalmente cogitamos restringir apenas ao Ped2 pensando em um notebook
+         local com GPU de 4 GB, mas com a GPU T4 x2 do Kaggle é possível paralelizar
+         o treinamento (ex.: 1 semente ou subconjunto por GPU / DataParallel) e
+         executar também o Ped1 com folga;
+       - ambos têm rótulo oficial por frame e máscaras por pixel (todas no Ped2;
+         10 clipes no Ped1);
+       - permite comparar com a literatura nos dois subconjuntos (Hasan et al. 2016
+         reportam AUC ~0,81 no Ped1 e ~0,90 no Ped2) e fortalece o bootstrap por
+         vídeo (36 vídeos de teste no Ped1 vs. 12 no Ped2).
        Alternativas descartadas: CUHK Avenue (maior, rótulos menos práticos),
        ShanghaiTech (cerca de 300 mil frames, pesado demais), UCF-Crime (rótulo
        fraco, por vídeo).
@@ -122,10 +128,15 @@ D3 [ ] Cenário semissupervisionado (novelty detection): os modelos são ajustad
        SÓ com vídeos normais. Nenhum frame de teste é usado para ajustar nada.
 
 D4 [ ] Divisão:
-         treino    = Train001-Train013 (2.100 frames normais)
-         validação = Train014-Train016 (450 frames normais): escolher a época
-                     do autoencoder e o limiar de decisão
-         teste     = Test001-Test012 (só para medir)
+         Ped2:
+           treino    = Train001-Train013 (2.100 frames normais)
+           validação = Train014-Train016 (450 frames normais): escolher a época
+                       do autoencoder e o limiar de decisão
+           teste     = Test001-Test012 (só para medir)
+         Ped1 [EM ABERTO - definir ajuste]:
+           treino    = a definir (ex.: Train001-Train028, 34 vídeos no total)
+           validação = a definir (ex.: Train029-Train034)
+           teste     = Test001-Test036 (36 vídeos, só para medir)
 
 D5 [ ] Técnica A (slides, cap. 9): LOF (Local Outlier Factor), com Isolation
        Forest como segunda técnica dos slides para referência.
@@ -187,14 +198,16 @@ ETAPA 3 - Técnica A: descritores + LOF / Isolation Forest (Responsável: ______
   como análise pós-hoc, sem escolher k pelo teste.
 
 ETAPA 4 - Técnica B: autoencoder convolucional (Responsável: ______)
-  (src/cae.py, PyTorch)
-   - reduzir os frames para 128x192 (GPU de 4 GB) e empilhar 10 frames
-     consecutivos como 10 canais da entrada;
+  (src/cae.py, PyTorch — rodando no Kaggle com GPU T4 x2)
+   - reduzir os frames para 128x192 e empilhar 10 frames consecutivos como 10
+     canais da entrada;
    - encoder: 4 convoluções com stride 2 (10 -> 64 -> 128 -> 256 -> 128
      canais, gargalo 128x8x12) + BatchNorm + ReLU; decoder espelhado com
      ConvTranspose e Sigmoid na saída;
    - perda: MSE entre a entrada e a reconstrução; Adam (lr 1e-3, decaimento
-     cosseno, weight decay 1e-5), 30 épocas, batch 16;
+     cosseno, weight decay 1e-5), 30 épocas, batch 16 (ou maior na T4 x2);
+   - paralelizar o treinamento nas 2 GPUs T4 do Kaggle (ex.: via DataParallel
+     ou distribuindo sementes/subconjuntos em paralelo entre as duas GPUs);
    - aumento de dados como no artigo: janelas que pulam 1, 2 ou 3 frames;
    - guardar a época com o menor MSE de validação;
    - treinar com 3 sementes (42, 43, 44) e reportar média e desvio.
@@ -206,7 +219,20 @@ ETAPA 4 - Técnica B: autoencoder convolucional (Responsável: ______)
   Sai: modelos em modelos/, curva de aprendizado, escores por frame.
   Pronta quando: as 3 sementes estiverem treinadas e a curva não mostrar
   overfitting forte.
-  Estimativa: cerca de 10 min de GPU por semente.
+  Estimativa: poucos minutos por semente na GPU T4 x2 do Kaggle (tanto para
+  Ped2 quanto para Ped1).
+
+  [EM ABERTO — modificações necessárias para ajustar o treinamento do Ped1]:
+   - src/ucsd.py: criar carregamento/cache para o Ped1 e adaptar o parser do
+     UCSDped1.m, que possui múltiplos intervalos anômalos na mesma linha
+     (ex.: [5:90, 140:200]), diferente do UCSDped2.m;
+   - D4: fechar a divisão treino/validação entre os 34 vídeos de treino do Ped1;
+   - Técnica A (src/features.py): definir a grade de células para a resolução do
+     Ped1 (158x238 px, não divisível por 30x30) e o tamanho da subamostra do LOF;
+   - Técnica B (src/cae.py): definir resolução de entrada, batch size e estratégia
+     de paralelização na T4 x2 (DataParallel vs. sementes/subconjuntos em paralelo);
+   - Avaliação: lembrar que no Ped1 apenas 10 dos 36 vídeos de teste possuem
+     máscaras *_gt (para figuras de localização).
 
 ETAPA 5 - Avaliação e comparação (Responsável: os dois) - src/avaliacao.py
    - suavizar os escores com média móvel de 9 frames (uma anomalia dura vários
@@ -254,9 +280,10 @@ ETAPA 7 - Revisão cruzada e entrega
   esse valor trivial.
 - Poucos vídeos de teste (12): as diferenças entre métodos podem não ser
   significativas. Por isso o bootstrap é por vídeo.
-- Memória: o LOF com todos os vetores de treino e o autoencoder em resolução
-  cheia não cabem bem no hardware. Por isso a subamostragem e a resolução
-  reduzida.
+- Memória / Infraestrutura: com o uso do Kaggle (GPU T4 x2, 15 GB cada), a
+  limitação de VRAM de 4 GB deixa de ser gargalo para o autoencoder (viabilizando
+  Ped1 + Ped2 e treinamento paralelizado). Ainda assim, a subamostragem do LOF
+  continua útil pelo custo quadrático de distâncias em CPU.
 - O tar original tem arquivos ocultos do macOS (._001.tif). O src/ucsd.py já os
   ignora.
 
