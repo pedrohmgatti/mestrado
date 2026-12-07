@@ -1,0 +1,16 @@
+subconjunto,etapa,modelo,segundos
+Ped1+Ped2,Carregamento/cache dos dados,Dados,14.06
+PED1,Extração HOG+HOF+Movimento (20D),Técnica A (Features),96.48
+PED2,Extração HOG+HOF+Movimento (20D),Técnica A (Features),70.4
+PED1,Ajuste (fit),LOF (k=20),7.83
+PED1,Pontuação (val+teste),LOF (k=20),104.91
+PED1,Ajuste (fit),Isolation Forest,0.83
+PED1,Pontuação (val+teste),Isolation Forest,6.37
+PED2,Ajuste (fit),LOF (k=20),7.6
+PED2,Pontuação (val+teste),LOF (k=20),30.24
+PED2,Ajuste (fit),Isolation Forest,0.64
+PED2,Pontuação (val+teste),Isolation Forest,1.95
+PED1,Treino (3 sementes × 30 épocas),CAE,2244.96
+PED1,Inferência (3 sementes),CAE,69.35
+PED2,Treino (3 sementes × 30 épocas),CAE,879.96
+PED2,Inferência (3 sementes),CAE,20.81
