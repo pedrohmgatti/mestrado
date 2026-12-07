@@ -2,16 +2,16 @@
 ATIVIDADE 2 - MINERAÇÃO DE DADOS (PPGCC UNESP)
 Plano de execução e passo a passo
 Dupla: Gabriel M. Brum e Pedro H. M. Gatti
-Versão: 30/11/2026 (rascunho para validação da dupla)
+Versão: 06/12/2026 (decisões consolidadas; pipeline implementado em notebook)
 =====================================================================================
 
 Como usar este arquivo
 ---------------------
-- A Seção 3 diz o que já está pronto e como conferir.
-- A Seção 4 lista as decisões que PRECISAM DE VALIDAÇÃO. Marque [x] concordo,
-  ou escreva a alteração ao lado.
-- A Seção 5 é o passo a passo do que falta. O campo "Responsável" está em aberto
-  para dividirmos.
+- A Seção 3 resume o que já está pronto (Etapas 1 e 2 concluídas; Etapas 3–5
+  implementadas no notebook, aguardando execução na GPU T4 x2 do Kaggle).
+- A Seção 4 registra as decisões metodológicas FECHADAS e fundamentadas nos artigos
+  em refs/.
+- A Seção 5 detalha cada etapa, os arquivos gerados e o que falta para a entrega.
 
 
 -------------------------------------------------------------------------------------
@@ -30,275 +30,246 @@ Como usar este arquivo
 
 
 -------------------------------------------------------------------------------------
-2. DIVISÃO DE TAREFAS
+2. SITUAÇÃO E DIVISÃO DE TAREFAS
 -------------------------------------------------------------------------------------
-Etapa 1  Coleta da base e leitura dos rótulos ........ Pedro   (FEITA, falta validar)
-Etapa 2  Análise exploratória da base ................ a definir
-Etapa 3  Técnica A (slides): descritores + LOF/IF .... a definir
-Etapa 4  Técnica B (survey): autoencoder ............. a definir
-Etapa 5  Avaliação e comparação ...................... a definir
-Etapa 6  Relatório LaTeX ............................. a definir (sugestão: os dois)
-Etapa 7  Revisão cruzada e entrega ................... os dois
-
-Sugestão de divisão: cada um implementa uma técnica (3 ou 4) e revisa a do outro.
-A etapa 5 depende das duas, então fazemos juntos.
+Etapa 1  Coleta da base e leitura dos rótulos (Ped1+Ped2) ... CONCLUÍDA (validada)
+Etapa 2  Análise exploratória da base (Ped1+Ped2) ........... CONCLUÍDA
+Etapa 3  Técnica A (slides): descritores + LOF/IF ........... IMPLEMENTADA (falta rodar)
+Etapa 4  Técnica B (survey): autoencoder (CAE) .............. IMPLEMENTADA (falta rodar)
+Etapa 5  Avaliação, bootstrap e figuras ..................... IMPLEMENTADA (falta rodar)
+Etapa 6  Relatório LaTeX (tex/main.tex) ..................... EM ANDAMENTO (Intro + Dataset)
+Etapa 7  Revisão cruzada e entrega .......................... PENDENTE (os dois)
 
 
 -------------------------------------------------------------------------------------
-3. ESTADO ATUAL: ETAPA 1 (COLETA E RÓTULOS) - PRONTA
+3. ESTADO ATUAL (ETAPAS 1 E 2 CONCLUÍDAS; PIPELINE 3–5 IMPLEMENTADO)
 -------------------------------------------------------------------------------------
-Arquivos:
-  etl/download_ucsd.py   baixa e extrai o dataset em data/raw/
-  src/ucsd.py            lê os frames e monta o rótulo por frame
-  src/checar_base.py     confere contagens e rótulos (para a validação)
-  src/01_visualizacao_dados.ipynb
-                         visualiza frames, rótulos e máscaras; figuras em
-                         figuras/01_dados/ (adianta parte da etapa 2)
+Arquivos prontos:
+  etl/download_ucsd.py                        baixa e extrai o dataset em data/raw/
+  src/ucsd.py                                 lê frames, rótulos e máscaras (Ped1 e Ped2),
+                                              com cache .npz e fallback TIFF PackBits
+  src/checar_base.py                          confere contagens e rótulos de Ped1 e Ped2 ("BASE OK")
+  src/01_analise_exploratoria_dados.ipynb     EDA completa de Ped1 e Ped2 (executado)
+  figuras/01_dados/                           figuras da EDA prontas para o relatório
+  src/02_pipeline_treinamento_avaliacao.ipynb pipeline completo (Técnica A, Técnica B,
+                                              avaliação, bootstrap, sensibilidade e figuras),
+                                              autônomo para Kaggle (T4 x2) e ambiente local
+  refs/                                       todos os artigos de referência baixados
 
-3.1 Dataset: UCSD Anomaly Detection, subconjunto Ped2
+3.1 Dataset: UCSD Anomaly Detection (Ped1 e Ped2)
   - Fonte oficial: http://www.svcl.ucsd.edu/projects/anomaly/
-    Arquivo: UCSD_Anomaly_Dataset.tar.gz (cerca de 740 MB; traz Ped1 e Ped2).
-  - Câmera fixa filmando uma calçada. Normal = pedestres andando.
-    Anomalia = bicicleta, skate, carrinho, pessoa fora da calçada.
-  - Frames em tons de cinza, 240 x 360 px, arquivos .tif.
-  - Treino: 16 vídeos, 2.550 frames, todos normais.
-  - Teste: 12 vídeos, 2.010 frames, dos quais 1.648 (82,0%) são anômalos.
+    Arquivo: UCSD_Anomaly_Dataset.tar.gz (~740 MB; traz Ped1 e Ped2).
+  - Câmera fixa filmando calçadas. Normal = pedestres andando.
+    Anomalia = bicicleta, skate, carrinho, veículo pequeno ou pessoa fora da calçada.
+  - UCSD Ped1 (movimento em direção/para longe da câmera, distorção de perspectiva):
+      Resolução: 158 x 238 px (tons de cinza, .tif).
+      Treino: 34 vídeos, 6.800 frames (200 frames/vídeo), todos normais.
+      Teste:  36 vídeos, 7.200 frames, dos quais 4.045 (56,2%) são anômalos;
+              4 clipes possuem dois intervalos anômalos disjuntos; 10/36 têm máscara *_gt.
+  - UCSD Ped2 (movimento paralelo ao plano da câmera, escala mais uniforme):
+      Resolução: 240 x 360 px (tons de cinza, .tif).
+      Treino: 16 vídeos, 2.550 frames, todos normais.
+      Teste:  12 vídeos, 2.010 frames, dos quais 1.648 (82,0%) são anômalos;
+              todos os 12 vídeos possuem máscara *_gt.
 
 3.2 Como os rótulos são lidos
-  - Rótulo por frame (0 = normal, 1 = anômalo): vem do arquivo oficial
-    Test/UCSDped2.m, que traz uma linha por vídeo de teste no formato
-        TestVideoFile{end+1}.gt_frame = [a:b];
-    Os frames a até b (contados a partir de 1, inclusive) são anômalos.
-  - Máscaras por pixel (pastas TestXXX_gt): marcam ONDE está a anomalia.
-    Servem só para conferência e para figuras de localização.
-  - Os frames e rótulos ficam em cache em data/processed/ped2_frames.npz,
-    para não reler as imagens a cada execução.
+  - Rótulo por frame (0 = normal, 1 = anômalo): vem dos arquivos oficiais
+    Test/UCSDped1.m e Test/UCSDped2.m (`TestVideoFile{end+1}.gt_frame = [a:b, ...];`).
+    Frames contados a partir de 1, inclusive.
+  - Máscaras por pixel (pastas TestXXX_gt): marcam ONDE está a anomalia (conferência
+    e figuras de localização espacial). Os intervalos dos arquivos .m batem em 100%
+    dos frames com as máscaras disponíveis tanto no Ped1 quanto no Ped2.
+  - Cache em data/processed/ped1_frames.npz e data/processed/ped2_frames.npz.
+  - Nota de integridade: UCSDped1/Test/Test017/142.tif possui strip PackBits truncado;
+    src/ucsd.py e o notebook já aplicam fallback automático sem perda de frames.
 
-3.3 Rótulos por vídeo de teste (saída do src/checar_base.py)
-  vídeo    frames  anômalos     %   intervalo   máscara bate?
-  Test001     180       120   67%   61-180      sim
-  Test002     180        86   48%   95-180      sim
-  Test003     150       146   97%   1-146       sim
-  Test004     180       150   83%   31-180      sim
-  Test005     150       129   86%   1-129       sim
-  Test006     180       159   88%   1-159       sim
-  Test007     180       135   75%   46-180      sim
-  Test008     180       180  100%   1-180       sim
-  Test009     120       120  100%   1-120       sim
-  Test010     150       150  100%   1-150       sim
-  Test011     180       180  100%   1-180       sim
-  Test012     180        93   52%   88-180      sim
-  -> Os intervalos do UCSDped2.m batem com as máscaras em 100% dos frames.
-
-3.4 Como reproduzir e validar (a partir de mineracao_dados/atividade_2)
-    pip install -r requirements.txt     # para a etapa 1 bastam numpy e pillow
+3.3 Como reproduzir a checagem da base (a partir de mineracao_dados/atividade_2)
+    pip install -r requirements.txt
     python etl/download_ucsd.py         # baixa ~740 MB e extrai em data/raw/
-    python src/checar_base.py           # deve terminar com "BASE OK"
-
-  Checklist de validação da etapa 1 (Gabriel):
-  [ ] o download e a extração rodaram sem erro
-  [ ] checar_base.py imprimiu "BASE OK" e a tabela da Seção 3.3
-  [ ] abriu 2 ou 3 frames anômalos e conferiu visualmente o intervalo
-      (ex.: Test001, frame 61 em diante: deve aparecer o objeto anômalo)
-  [ ] concorda com o Ped2 como dataset (ver decisão D2 abaixo)
+    python src/checar_base.py           # termina com "BASE OK" (Ped1 e Ped2)
 
 
 -------------------------------------------------------------------------------------
-4. DECISÕES QUE PRECISAM DE VALIDAÇÃO
+4. DECISÕES METODOLÓGICAS VALIDADAS
 -------------------------------------------------------------------------------------
-D1 [ ] Tema: detecção de outliers em vídeo. Objeto analisado = frame (ou região do
+D1 [x] Tema: detecção de outliers em vídeo. Objeto analisado = frame (ou região do
        frame). Outlier = frame com evento fora do padrão da cena.
 
-D2 [ ] Dataset e infraestrutura: UCSD Ped2 + Ped1, executando na infra do Kaggle
-       com GPU T4 x2 (15 GB de VRAM cada, cota de 30h/semana):
-       - originalmente cogitamos restringir apenas ao Ped2 pensando em um notebook
-         local com GPU de 4 GB, mas com a GPU T4 x2 do Kaggle é possível paralelizar
-         o treinamento (ex.: 1 semente ou subconjunto por GPU / DataParallel) e
-         executar também o Ped1 com folga;
-       - ambos têm rótulo oficial por frame e máscaras por pixel (todas no Ped2;
-         10 clipes no Ped1);
-       - permite comparar com a literatura nos dois subconjuntos (Hasan et al. 2016
-         reportam AUC ~0,81 no Ped1 e ~0,90 no Ped2) e fortalece o bootstrap por
-         vídeo (36 vídeos de teste no Ped1 vs. 12 no Ped2).
-       Alternativas descartadas: CUHK Avenue (maior, rótulos menos práticos),
-       ShanghaiTech (cerca de 300 mil frames, pesado demais), UCF-Crime (rótulo
-       fraco, por vídeo).
+D2 [x] Dataset e infraestrutura: UCSD Ped1 + Ped2, executando no Kaggle com GPU
+       T4 x2 (2 x 15 GB VRAM, cota de 30h/semana):
+       - permite contrastar cena com escala constante (Ped2) vs. baixa resolução e
+         distorção de perspectiva (Ped1), fortalecendo o bootstrap por vídeo
+         (36 vídeos de teste no Ped1 vs. 12 no Ped2);
+       - permite comparar com Hasan et al. (2016), que reportam AUC de 81,0% no
+         Ped1 e 90,0% no Ped2 (no setup Generalized).
+       Alternativas descartadas: CUHK Avenue, ShanghaiTech, UCF-Crime.
 
-D3 [ ] Cenário semissupervisionado (novelty detection): os modelos são ajustados
-       SÓ com vídeos normais. Nenhum frame de teste é usado para ajustar nada.
+D3 [x] Cenário semissupervisionado (novelty detection), protocolo CONVENTIONAL:
+       um modelo independente para Ped1 e outro para Ped2, ajustados SÓ com vídeos
+       normais do respectivo subconjunto (sem fine-tuning nem vazamento do teste).
+       Na Discussão, explicitar a diferença em relação ao setup Generalized de
+       Hasan et al. (2016, Seção 4.2), que treina um modelo único em 5 datasets.
 
-D4 [ ] Divisão:
+D4 [x] Divisão por vídeo (sem vazamento):
+         Ped1:
+           treino    = Train001-Train028 (28 vídeos, 5.600 frames normais)
+           validação = Train029-Train034 (6 vídeos, 1.200 frames normais)
+           teste     = Test001-Test036   (36 vídeos, 7.200 frames; só para medir)
          Ped2:
-           treino    = Train001-Train013 (2.100 frames normais)
-           validação = Train014-Train016 (450 frames normais): escolher a época
-                       do autoencoder e o limiar de decisão
-           teste     = Test001-Test012 (só para medir)
-         Ped1 [EM ABERTO - definir ajuste]:
-           treino    = a definir (ex.: Train001-Train028, 34 vídeos no total)
-           validação = a definir (ex.: Train029-Train034)
-           teste     = Test001-Test036 (36 vídeos, só para medir)
+           treino    = Train001-Train013 (13 vídeos, 2.100 frames normais)
+           validação = Train014-Train016 (3 vídeos, 450 frames normais)
+           teste     = Test001-Test012   (12 vídeos, 2.010 frames; só para medir)
+       A validação serve exclusivamente para escolher a melhor época do CAE e o
+       limiar de decisão (percentil 95).
 
-D5 [ ] Técnica A (slides, cap. 9): LOF (Local Outlier Factor), com Isolation
-       Forest como segunda técnica dos slides para referência.
-       Entrada: descritores de movimento e aparência (HOG/HOF) por célula do frame.
+D5 [x] Técnica A (slides, cap. 9): LOF (Local Outlier Factor, Breunig et al., 2000)
+       e Isolation Forest (Liu, Ting & Zhou, 2008) sobre descritores locais de
+       aparência e movimento (20D por célula, grade 8x12 = 96 células em ambos os
+       subconjuntos: 30x30 px no Ped2 240x360; 20x20 px no Ped1 redimensionado
+       para 160x240).
 
-D6 [ ] Técnica B (survey, seção de métodos por reconstrução): autoencoder
-       convolucional no estilo de Hasan et al. (2016), "Learning temporal
-       regularity in video sequences". O escore é o erro de reconstrução.
+D6 [x] Técnica B (survey, métodos por reconstrução): Autoencoder Convolucional
+       (CAE) em PyTorch no estilo de Hasan et al. (2016), entrada (10, 128, 192)
+       para ambos os subconjuntos (preserva proporção 2:3), batch_size = 32,
+       30 épocas, AMP fp16, 3 sementes (42, 43, 44), paralelizado por GPU na T4 x2
+       (cuda:0 = Ped1, cuda:1 = Ped2).
 
-D7 [ ] Avaliação principal: AUC-ROC por frame, o protocolo padrão do Ped2.
-       Complementares: AP, EER, FPR/FNR/F1 num limiar fixado na validação,
-       intervalo de confiança por bootstrap reamostrando vídeos.
+D7 [x] Avaliação principal: AUC-ROC por frame.
+       Complementares: AP, EER, FPR/FNR/Precisão/Recall/F1 no limiar P95 fixado na
+       validação (comparado ao F1 trivial), AUC por vídeo e IC 95% via bootstrap de
+       2.000 reamostragens por VÍDEO.
 
-D8 [ ] Reportar a AUC de duas formas: com os escores brutos e com os escores
-       normalizados por vídeo (min-max). A segunda é a mais usada na literatura
-       do Ped2, mas usa o vídeo inteiro (não é tempo real). Discutir a diferença.
+D8 [x] Reportar a AUC em dois protocolos: escores brutos (tempo real) e escores
+       normalizados por vídeo via min-max (Eq. 4 de Hasan et al., padrão da
+       literatura, mas não causal). Discutir a diferença.
 
-D9 [ ] SEED = 42 em tudo que for aleatório.
+D9 [x] SEED = 42 em tudo que for aleatório (e sementes 42, 43, 44 no CAE).
 
 
 -------------------------------------------------------------------------------------
-5. PASSO A PASSO DO QUE FALTA
+5. PASSO A PASSO DAS ETAPAS
 -------------------------------------------------------------------------------------
-Para cada etapa: o que fazer, onde fica o código, o que sai e quando está pronta.
 
-ETAPA 2 - Análise exploratória (Responsável: ______)
-  Fazer:
-   - mostrar frames normais e anômalos lado a lado, com a máscara sobreposta;
-   - gráfico da proporção de frames anômalos por vídeo de teste (Seção 3.3);
-   - observar o tamanho típico da anomalia (fração da imagem coberta pela
-     máscara), o que motiva escores locais em vez de globais.
-  Onde: início do notebook src/atividade2_deteccao_outliers.ipynb
-  Sai: figura de amostras e figura de rótulos por vídeo (tex/img/).
-  Pronta quando: as figuras estiverem no relatório, na seção de Dataset.
+ETAPA 2 - Análise exploratória [CONCLUÍDA]
+  Onde: src/01_analise_exploratoria_dados.ipynb
+  Saída: figuras em figuras/01_dados/ (exemplos Ped1/Ped2, transições, linha do
+  tempo dos rótulos, balanço de classes, tamanho/posição das anomalias, estabilidade
+  do fundo e dinâmica de movimento).
 
-ETAPA 3 - Técnica A: descritores + LOF / Isolation Forest (Responsável: ______)
-  3.1 Descritores (src/features.py):
-   - dividir cada frame de 240x360 numa grade de 8x12 células de 30x30 px
-     (96 células por frame);
-   - para cada célula, um vetor de 20 dimensões resumindo uma janela de 5 frames:
-       HOF (8): histograma das direções do fluxo óptico (Farnebäck, OpenCV),
-                ponderado pela velocidade;
-       velocidade média e máxima (2);
-       HOG (9): histograma das orientações de gradiente no frame t (aparência);
-       diferença média entre frames consecutivos (1);
-   - aplicar log1p (caudas pesadas) e padronizar (StandardScaler ajustado no
-     treino). São cerca de 200 mil vetores de treino (2.100 frames x 96 células).
+ETAPA 3 - Técnica A: descritores + LOF / Isolation Forest [IMPLEMENTADA]
+  Onde: Seção 3 de src/02_pipeline_treinamento_avaliacao.ipynb
+  3.1 Descritores (janela de 5 frames, grade 8x12 = 96 células, 20 dimensões):
+   - Ped2: 240x360 px (células 30x30 px); Ped1: resize 158x238 -> 160x240 px (20x20 px);
+   - HOG (9): gradiente [-1, 0, 1] sem suavização, votação linear em 9 bins em
+     [0°, 180°) no frame t (Dalal & Triggs, 2005);
+   - HOF (8): fluxo óptico denso de Farnebäck (2003), votação linear em 8 bins em
+     [0°, 360°) ponderada pela magnitude (Dalal, Triggs & Schmid, 2006), média na
+     janela de 5 frames;
+   - velocidade média (1) e máxima (1) do fluxo + diferença média entre frames (1)
+     na janela de 5 frames;
+   - log1p + StandardScaler ajustado SOMENTE no treino (Tan et al., cap. 9).
   3.2 Detectores (scikit-learn):
-   - LOF com novelty=True e k = 20 vizinhos. Ajustar numa amostra de cerca de
-     60 mil vetores: o LOF calcula distâncias entre todos os pares e com
-     200 mil fica lento;
-   - Isolation Forest com 200 árvores.
-  3.3 Escore do frame = maior escore entre as 96 células (a anomalia ocupa uma
-      parte pequena da imagem; a média diluiria o sinal).
-  Sai: escore por frame de teste e de validação, para cada detector.
-  Pronta quando: os escores estiverem salvos e houver uma checagem rápida de AUC.
-  Estimativa: alguns minutos de CPU (fluxo óptico é a parte mais cara).
-  Análise extra: sensibilidade do LOF a k (5, 10, 20, 50, 100, 200), apresentada
-  como análise pós-hoc, sem escolher k pelo teste.
+   - LOF: novelty=True, metric='euclidean', k = 20 (centro da faixa 10–50 de
+     Breunig et al., 2000, Seção 6.2), ajustado em subamostra fixa de 60.000
+     vetores (SEED = 42) em Ped1 e Ped2;
+   - Isolation Forest: n_estimators = 200, max_samples = 256 (ψ = 256 de Liu,
+     Ting & Zhou, 2008), ajustado em TODOS os vetores de treino.
+  3.3 Escore do frame = máximo de (-score_samples) entre as 96 células.
+  3.4 Análise pós-hoc de sensibilidade do LOF para k em {10, 20, 50, 100} (sem
+      alterar o resultado oficial de k = 20).
 
-ETAPA 4 - Técnica B: autoencoder convolucional (Responsável: ______)
-  (src/cae.py, PyTorch — rodando no Kaggle com GPU T4 x2)
-   - reduzir os frames para 128x192 e empilhar 10 frames consecutivos como 10
-     canais da entrada;
-   - encoder: 4 convoluções com stride 2 (10 -> 64 -> 128 -> 256 -> 128
-     canais, gargalo 128x8x12) + BatchNorm + ReLU; decoder espelhado com
-     ConvTranspose e Sigmoid na saída;
-   - perda: MSE entre a entrada e a reconstrução; Adam (lr 1e-3, decaimento
-     cosseno, weight decay 1e-5), 30 épocas, batch 16 (ou maior na T4 x2);
-   - paralelizar o treinamento nas 2 GPUs T4 do Kaggle (ex.: via DataParallel
-     ou distribuindo sementes/subconjuntos em paralelo entre as duas GPUs);
-   - aumento de dados como no artigo: janelas que pulam 1, 2 ou 3 frames;
-   - guardar a época com o menor MSE de validação;
-   - treinar com 3 sementes (42, 43, 44) e reportar média e desvio.
+ETAPA 4 - Técnica B: autoencoder convolucional [IMPLEMENTADA]
+  Onde: Seção 4 de src/02_pipeline_treinamento_avaliacao.ipynb (PyTorch, Kaggle T4 x2)
+   - frames redimensionados para 128x192 (mantidos em RAM em uint8) e empilhados
+     em cuboides de T = 10 frames (Hasan et al., 2016, Fig. 5);
+   - aumento de dados temporal no treino com passos Δt em {1, 2, 3} (Δt = 1 na
+     validação e no teste);
+   - encoder: 4 Conv2d (kernel 4, stride 2, padding 1: 10 -> 64 -> 128 -> 256 -> 128,
+     gargalo 128x8x12) + BatchNorm2d + ReLU; decoder espelhado com ConvTranspose2d
+     e Sigmoid na saída; inicialização Xavier (Hasan et al., 2016, Seção 3.3);
+   - perda: MSELoss; Adam (lr = 1e-3, weight_decay = 1e-5); CosineAnnealingLR
+     (eta_min = 1e-5); batch_size = 32; 30 épocas; AMP fp16 na GPU;
+   - checkpoint da época com menor MSE na validação em modelos/cae_{subset}_seed{s}.pt;
+   - 3 sementes (42, 43, 44) reportando média ± desvio-padrão;
+   - paralelização na T4 x2: Ped1 em cuda:0 e Ped2 em cuda:1 simultaneamente.
   Escores:
-   - mapa de erro por pixel de cada frame (média das janelas que contêm o frame);
-   - CAE (frame): soma do erro no frame, como em Hasan et al.;
-   - CAE (célula): maior erro médio entre células de 16x16 px, a mesma
-     agregação local da técnica A, para uma comparação justa.
-  Sai: modelos em modelos/, curva de aprendizado, escores por frame.
-  Pronta quando: as 3 sementes estiverem treinadas e a curva não mostrar
-  overfitting forte.
-  Estimativa: poucos minutos por semente na GPU T4 x2 do Kaggle (tanto para
-  Ped2 quanto para Ped1).
+   - mapa de erro quadrático médio por pixel de cada frame (média das janelas);
+   - CAE (frame): soma do erro no frame (Eq. 3 de Hasan et al., 2016);
+   - CAE (célula): máximo do erro médio entre células 16x16 px (grade 8x12 = 96).
 
-  [EM ABERTO — modificações necessárias para ajustar o treinamento do Ped1]:
-   - src/ucsd.py: criar carregamento/cache para o Ped1 e adaptar o parser do
-     UCSDped1.m, que possui múltiplos intervalos anômalos na mesma linha
-     (ex.: [5:90, 140:200]), diferente do UCSDped2.m;
-   - D4: fechar a divisão treino/validação entre os 34 vídeos de treino do Ped1;
-   - Técnica A (src/features.py): definir a grade de células para a resolução do
-     Ped1 (158x238 px, não divisível por 30x30) e o tamanho da subamostra do LOF;
-   - Técnica B (src/cae.py): definir resolução de entrada, batch size e estratégia
-     de paralelização na T4 x2 (DataParallel vs. sementes/subconjuntos em paralelo);
-   - Avaliação: lembrar que no Ped1 apenas 10 dos 36 vídeos de teste possuem
-     máscaras *_gt (para figuras de localização).
+ETAPA 5 - Avaliação, execução no Kaggle e coleta de artefatos [IMPLEMENTADA — FALTA RODAR]
+  Onde: Seções 5–8 de src/02_pipeline_treinamento_avaliacao.ipynb
+   - média móvel centrada de 9 frames (mode='nearest');
+   - AUC-ROC bruta e normalizada por vídeo (min-max, Eq. 4 de Hasan et al.);
+   - AP, EER, limiar P95 na validação (FPR, FNR, precisão, recall, F1 vs. trivial);
+   - bootstrap de 2.000 reamostragens por VÍDEO (IC 95% de cada método e ΔAUC);
+   - AUC por vídeo (vídeos 100% anômalos marcados como NaN/N/A);
+   - tempos de execução por etapa e por modelo;
+   - artefatos exportados: CSVs + escores_salvos.npz em resultados/, 7 figuras em
+     figuras/02_resultados/, checkpoints em modelos/ e zip final no Kaggle
+     (/kaggle/working/saidas_atividade2.zip).
+  Estimativa de execução na T4 x2 do Kaggle: ~10 a 25 minutos no total.
+  Ação pendente:
+   [ ] subir src/02_pipeline_treinamento_avaliacao.ipynb no Kaggle com GPU T4 x2
+   [ ] executar de ponta a ponta (MODO_RAPIDO = False) e baixar saidas_atividade2.zip
+   [ ] extrair resultados/ e figuras/02_resultados/ no repositório local
 
-ETAPA 5 - Avaliação e comparação (Responsável: os dois) - src/avaliacao.py
-   - suavizar os escores com média móvel de 9 frames (uma anomalia dura vários
-     frames; um pico isolado tende a ser ruído);
-   - AUC-ROC por frame, bruta e normalizada por vídeo (D8);
-   - AP e EER;
-   - limiar = percentil 95 dos escores da validação (alvo de cerca de 5% de
-     alarmes falsos). No teste, medir FPR, FNR, precisão, recall e F1;
-   - bootstrap de 2.000 reamostragens por VÍDEO (não por frame, porque frames
-     do mesmo vídeo são dependentes) para o IC 95% da diferença de AUC entre
-     métodos;
-   - AUC por vídeo; vídeos 100% anômalos (Test008-Test011) não têm AUC própria;
-   - tempo de cada etapa (descritores, ajuste, pontuação, treino).
-  Sai: tabelas em resultados/*.csv e figuras (ROC, curvas de escore no tempo,
-  histogramas, mapa de localização).
+ETAPA 6 - Relatório LaTeX [EM ANDAMENTO]
+  Onde: tex/main.tex e tex/referencias.bib
+  Seções: Introdução; Materiais e Métodos (Dataset; Pipeline de treinamento;
+  Métricas de avaliação; Configuração de Ambiente); Resultados; Discussão;
+  Conclusão; Referências.
+  Ações pendentes:
+   [ ] corrigir "UCSB" -> "UCSD" em tex/main.tex
+   [ ] adicionar referências (Hasan 2016, Dalal & Triggs 2005, Dalal et al. 2006,
+       Farnebäck 2003, Breunig et al. 2000, Liu et al. 2008, Tan et al.) no .bib
+   [ ] redigir Pipeline de treinamento, Métricas de avaliação e Config. de Ambiente
+   [ ] inserir tabelas (CSVs) e figuras de figuras/02_resultados/ em Resultados
+   [ ] redigir Discussão cobrindo:
+       - quem vence em cada protocolo (bruto x normalizado) e por quê;
+       - contraste Ped1 (perspectiva/baixa resolução) vs. Ped2 (escala uniforme);
+       - significância estatística (IC 95% do bootstrap por vídeo);
+       - transferência do limiar P95 da validação para o teste;
+       - comparação honesta com Hasan et al. (Conventional vs. Generalized) e o survey;
+       - sensibilidade pós-hoc do LOF a k e custo computacional de cada técnica.
 
-ETAPA 6 - Relatório LaTeX (tex/main.tex, mesmo formato da atividade 1)
-  Seções: Introdução; Dataset; Metodologia (as duas técnicas + protocolo);
-  Resultados; Discussão; Conclusão; Referências (referencias.bib).
-  Pontos que a discussão precisa cobrir:
-   - qual método ganha em cada protocolo (bruto x normalizado) e por quê;
-   - se a diferença é significativa (IC do bootstrap);
-   - se o limiar escolhido na validação se mantém no teste;
-   - comparação honesta com a literatura e o que foi simplificado;
-   - custo computacional de cada técnica.
-
-ETAPA 7 - Revisão cruzada e entrega
-  [ ] quem não implementou cada técnica roda o notebook do zero e confere os
-      números
-  [ ] o notebook executa de ponta a ponta sem erro
-  [ ] os números do relatório batem com os CSVs de resultados/
-  [ ] o PDF compila sem referências quebradas
-  [ ] postar código + relatório
+ETAPA 7 - Revisão cruzada e entrega [PENDENTE]
+  [ ] conferir os números do relatório contra os CSVs em resultados/
+  [ ] garantir que o notebook executa de ponta a ponta sem erro
+  [ ] compilar tex/main.tex sem referências quebradas (tex/compile.sh)
+  [ ] revisar texto final e entregar código + relatório PDF
 
 
 -------------------------------------------------------------------------------------
 6. CUIDADOS E RISCOS CONHECIDOS
 -------------------------------------------------------------------------------------
-- Vazamento: nada (hiperparâmetro, limiar, época) pode ser escolhido olhando o
-  teste. Tudo que for escolhido depois de ver o teste vai para o relatório como
-  "análise de sensibilidade".
-- Desbalanceamento: 82% do teste é anômalo. Marcar tudo como anômalo já dá
-  F1 = 2 x 0,82 / (1 + 0,82) = 0,90, e a AP também fica alta para qualquer
-  método. A métrica principal deve ser a AUC, e o F1 precisa ser comparado com
-  esse valor trivial.
-- Poucos vídeos de teste (12): as diferenças entre métodos podem não ser
-  significativas. Por isso o bootstrap é por vídeo.
-- Memória / Infraestrutura: com o uso do Kaggle (GPU T4 x2, 15 GB cada), a
-  limitação de VRAM de 4 GB deixa de ser gargalo para o autoencoder (viabilizando
-  Ped1 + Ped2 e treinamento paralelizado). Ainda assim, a subamostragem do LOF
-  continua útil pelo custo quadrático de distâncias em CPU.
-- O tar original tem arquivos ocultos do macOS (._001.tif). O src/ucsd.py já os
-  ignora.
+- Vazamento: nada (hiperparâmetro, limiar, época) é escolhido olhando o teste.
+  A variação de k do LOF entra explicitamente como "análise de sensibilidade pós-hoc".
+- Desbalanceamento: no teste, 82,0% dos frames do Ped2 e 56,2% dos do Ped1 são
+  anômalos. Marcar tudo como anômalo já dá F1 trivial = 0,901 (Ped2) e 0,719 (Ped1).
+  A métrica principal é a AUC-ROC, e o F1 deve ser comparado ao valor trivial.
+- Dependência temporal e poucos vídeos (12 no Ped2; 36 no Ped1): por isso o
+  bootstrap reamostra VÍDEOS inteiros, nunca frames isolados.
+- Integridade dos arquivos originais: o tar contém arquivos ocultos do macOS
+  (._001.tif) e um TIFF com strip PackBits truncado (UCSDped1/Test/Test017/142.tif).
+  Tanto src/ucsd.py quanto o notebook já tratam ambos automaticamente.
+- Paralelismo em 2 GPUs (Kaggle T4 x2): o notebook define torch.cuda.set_device por
+  thread e inicializa os pesos no thread principal com torch.Generator dedicado por
+  DataLoader, evitando conflito de contexto CUDA ou perda de determinismo.
 
 
 -------------------------------------------------------------------------------------
-7. REFERÊNCIAS PRINCIPAIS
+7. REFERÊNCIAS PRINCIPAIS (todas baixadas em refs/)
 -------------------------------------------------------------------------------------
-- Abdalla et al. (2025). Video anomaly detection in 10 years: a survey and
-  outlook. Neural Computing and Applications.
+- Abdalla et al. (2025). Video anomaly detection in 10 years: a survey and outlook.
+  Neural Computing and Applications, 37(32):26321–26364.
 - Tan, Steinbach, Karpatne, Kumar. Introduction to Data Mining, 2a ed., cap. 9.
-- Mahadevan et al. (2010). Anomaly detection in crowded scenes. CVPR.
-  (origem do UCSD)
+- Mahadevan et al. (2010). Anomaly detection in crowded scenes. CVPR. (UCSD)
 - Hasan et al. (2016). Learning temporal regularity in video sequences. CVPR.
-- Breunig et al. (2000). LOF: identifying density-based local outliers. SIGMOD.
-- Liu, Ting, Zhou (2008). Isolation Forest. ICDM.
-- Dalal & Triggs (2005), HOG; Dalal, Triggs, Schmid (2006), HOF.
-- Farnebäck (2003). Two-frame motion estimation based on polynomial expansion.
+- Breunig et al. (2000). LOF: identifying density-based local outliers. ACM SIGMOD.
+- Liu, Ting, Zhou (2008). Isolation Forest. IEEE ICDM.
+- Dalal & Triggs (2005). Histograms of oriented gradients for human detection. CVPR.
+- Dalal, Triggs, Schmid (2006). Human detection using oriented histograms of flow
+  and appearance. ECCV.
+- Farnebäck (2003). Two-frame motion estimation based on polynomial expansion. SCIA.
 =====================================================================================
