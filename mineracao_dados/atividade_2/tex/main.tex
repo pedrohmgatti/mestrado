@@ -18,6 +18,11 @@
     urlcolor=blue!70!black
 }
 
+\renewcommand{\topfraction}{0.85}
+\renewcommand{\bottomfraction}{0.85}
+\renewcommand{\textfraction}{0.10}
+\renewcommand{\floatpagefraction}{0.85}
+
 \title{Atividade 2 - Mineração de Dados}
 \author{Gabriel M. Brum,  Pedro H. M. Gatti  \\ Programa da Pós-Graduação em Ciência da Computação (PPGCC) - UNESP}
 \date{\today}
@@ -28,15 +33,24 @@
 
 \section{Introdução}
 
-A detecção de \textit{outliers} é a tarefa de identificar amostras que se desviam significativamente do padrão esperado em um conjunto de dados. Estes \textit{outliers} podem pertencer a diferentes domínios, como dados tabulares, imagens, ondas sonoras e vídeos. Neste trabalho, o foco será a detecção de anomalias em vídeos de locais movimentados, por meio do \textit{UCSB Anomaly Detection Dataset}, o qual tem seu estudo motivado pela grande quantidade de câmeras de segurança em ambientes públicos, os desafios da caracterização de ambientes populosos e a importância do monitoramentos dos mesmos em diversos contextos \cite{dataset}. Apesar desse conjunto possuir limitações, por apresentar poucas amostras e os clipes serem exclusivamente de ambientes externos, ele ainda é relevante na literatura de detecção de anomalias em vídeo, e possui acesso aberto e leva um tempo de processamento razoável \cite{survey}.
+% contextualização
+A detecção de \textit{outliers} é a tarefa de identificar amostras que se desviam significativamente do padrão esperado em um conjunto de dados. Os \textit{outliers} podem pertencer a diferentes domínios, como dados tabulares, imagens, ondas sonoras e vídeos. Neste trabalho, o foco será a detecção de anomalias em vídeos de locais públicos movimentados, área relevante pela grande quantidade de câmeras de segurança em espaços públicos, pelos desafios na caracterização de ambientes populosos e pela importância do monitoramento desses locais para a segurança pública \cite{dataset}.
+
+% maneiras de detectar outlier e por que escolhemos os dois métodos utilizados (um por conta de ser o mais adequado apresentado nos slides da matéria e outro pela boa qualidade de resultados no survey e por ser reproduzível na infraestrutura disponível pelos integrantes do grupo)
+Na literatura, a detecção de \textit{outliers} é abordada tanto por métodos clássicos de mineração de dados quanto por arquiteturas de aprendizado profundo voltadas a vídeo~\cite{tan2019,survey}. Neste trabalho, são comparadas duas famílias de técnicas no cenário semissupervisionado, utilizando o \textit{Local Outlier Factor} (LOF) \cite{breunig2000} acompanhado do \textit{Isolation Forest} \cite{liu2008}, por serem os métodos apresentados na disciplina mais adequados para detecção de anomalias em dados com densidades variadas e sem suposições paramétricas rígidas. Dentre as técnicas profundas revisadas no \textit{survey} \cite{survey}, foi escolhido o \textit{autoencoder} convolucional (CAE) baseado em reconstrução \cite{hasan2016}, tanto pela qualidade dos resultados reportados no \textit{dataset} aqui explorado quanto por ser reproduzível na infraestrutura disponível para o grupo.
+
 
 \section{Materiais e Métodos}
 \label{sec:mat-e-met}
 
 \subsection{\textit{Dataset}}
 
-O conjunto de dados utilizado neste trabalho é o \textit{UCSB Anomaly Detection Dataset}, da Universidade de San Diego. Ele foi coletado a partir de uma câmera fixa posicionada em um ponto elevado, monitorando calçadas de pedestres. A densidade de pedestres é variada, tendo duas possíveis anomalias: (i) circulação de "não pedestres", e (ii) pedestres com um movimento anormal, as quais comumente são representadas por ciclistas, skatistas, pessoas correndo ou andando na grama (fora da calçada) \cite{dataset}. 
-O \textit{dataset} é subdivido em dois conjuntos, em que cada um representa uma cena diferente. A primeira partição (\textit{Ped1}) contém 70 clipes (34 sem anomalis e 36 com anomalias) de grupos de pessoas andando para frente e longe da câmera, com uma pequena distorção de perspectiva causada pela diferença de planos entre a câmera e os pedestres (Figura \ref{fig:subset1}). A segunda (\textit{Ped2}) é formada por 28 clipes (16 sem anomalias e 12 com anomalias) de pedestres em movimento paralelo ao plano da câmera (Figura \ref{fig:subset2}). Cada clipe foi dividido em 200 \textit{frames}, sendo que cada um é rotulado como normal ou anormal com uma \textit{flag} binária. Além disso, entre os videos com anomalias de \textit{Ped1}, 10 possuem amostras de \textit{ground truth} com máscaras binárias (em nível de pixel) geradas manualmente, identificando regiões anômalas. Já em \textit{Ped2}, todos os vídeos possuem essa máscara de \textit{ground truth}.  
+O conjunto de dados utilizado neste trabalho é o \textit{UCSD Anomaly Detection Dataset}, da Universidade da Califórnia em San Diego. Ele foi coletado a partir de uma câmera fixa posicionada em um ponto elevado, monitorando calçadas de pedestres. A densidade de pedestres é variada, tendo duas possíveis anomalias: (i) circulação de ``não pedestres'', e (ii) pedestres com um movimento anormal, estes que comumente são representados por ciclistas, skatistas, pessoas correndo ou andando na grama (fora da calçada) \cite{dataset}. 
+O \textit{dataset} é subdividido em dois conjuntos, em que cada um representa uma cena diferente. 
+
+A primeira partição (\textit{Ped1}) contém 70 clipes (34 sem anomalias e 36 com anomalias) de grupos de pessoas andando em direção à câmera ou para longe dela, com distorção de perspectiva causada pela inclinação entre a câmera e o plano dos pedestres (Figura \ref{fig:subset1}), em resolução de $158 \times 238$ pixels. A segunda (\textit{Ped2}) é formada por 28 clipes (16 sem anomalias e 12 com anomalias) de pedestres em movimento paralelo ao plano da câmera (Figura \ref{fig:subset2}), em resolução de $240 \times 360$ pixels. Cada clipe possui entre 120 e 200 \textit{frames} em tons de cinza, sendo que cada quadro de teste é rotulado como normal ou anômalo por uma \textit{flag} binária oficial (\texttt{UCSDped1.m} e \texttt{UCSDped2.m}). 
+
+Além disso, entre os vídeos com anomalias de \textit{Ped1}, 10 possuem amostras de \textit{ground truth} com máscaras binárias (em nível de pixel) geradas manualmente para identificar regiões anômalas, enquanto em \textit{Ped2} todos os 12 vídeos possuem essa máscara. O \textit{dataset} já vem dividido em treino e teste, tendo o conjunto de treino 34 clipes de \textit{Ped1} (6.800 \textit{frames}) e 16 de \textit{Ped2} (2.550 \textit{frames}), todos sem anomalias, enquanto o conjunto de teste possui 36 clipes de \textit{Ped1} (7.200 \textit{frames}, 56,2\% anômalos) e 12 de \textit{Ped2} (2.010 \textit{frames}, 82,0\% anômalos), todos com anomalias em pelo menos um \textit{frame}.
 
 \begin{figure}[htbp]
     \centering
@@ -53,12 +67,192 @@ O \textit{dataset} é subdivido em dois conjuntos, em que cada um representa uma
 \end{figure}
 
 \subsection{\textit{Pipeline} de treinamento}
+\label{subsec:pipeline}
+
+Todos os modelos foram treinados no cenário semissupervisionado (\textit{novelty detection}), utilizando exclusivamente vídeos normais no ajuste \cite{tan2019, survey}, sob o protocolo \textit{conventional}, com um modelo independente para o \textit{Ped1} e outro para o \textit{Ped2} \cite{hasan2016}.
+
+\subsubsection{Particionamento e pré-processamento}
+
+A partição original de treino de cada subconjunto foi dividida por vídeo inteiro em treino e validação (Tabela~\ref{tab:splits}), reservando a validação para a seleção de época do \textit{autoencoder} e para a definição do limiar de decisão, sem uso do conjunto de teste em nenhuma etapa de ajuste.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Divisão por vídeo e volume de amostras geradas em cada subconjunto (\textit{Ped1} e \textit{Ped2}).}
+    \label{tab:splits}
+    \footnotesize
+    \setlength{\tabcolsep}{4pt}
+    \begin{tabular}{llccccc}
+        \toprule
+        Subconjunto & Partição & Clipes & \textit{Frames} & Anômalos & Vetores 20D & Cuboides ($T=10$) \\
+        \midrule
+        \textit{Ped1} ($158\times238$) & Treino & \textit{Train001--028} (28) & 5.600 & 0,0\% & 537.600 & 15.288 ($\Delta t \in \{1,2,3\}$) \\
+                                       & Validação & \textit{Train029--034} (6) & 1.200 & 0,0\% & 115.200 & 1.146 ($\Delta t = 1$) \\
+                                       & Teste & \textit{Test001--036} (36) & 7.200 & 56,2\% & 691.200 & 6.876 ($\Delta t = 1$) \\
+        \midrule
+        \textit{Ped2} ($240\times360$) & Treino & \textit{Train001--013} (13) & 2.100 & 0,0\% & 201.600 & 5.598 ($\Delta t \in \{1,2,3\}$) \\
+                                       & Validação & \textit{Train014--016} (3) & 450 & 0,0\% & 43.200 & 423 ($\Delta t = 1$) \\
+                                       & Teste & \textit{Test001--012} (12) & 2.010 & 82,0\% & 192.960 & 1.902 ($\Delta t = 1$) \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\subsubsection{Descritores HOG/HOF com LOF e Isolation Forest}
+
+Cada quadro foi dividido em uma grade espacial de $8 \times 12 = 96$ células. No \textit{Ped2} ($240 \times 360$), foram utilizadas células de $30 \times 30$ pixels sem redimensionamento, enquanto no \textit{Ped1} ($158 \times 238$) os quadros foram redimensionados para $160 \times 240$ pixels com células de $20 \times 20$ pixels. Para cada célula e instante $t$, foi extraído um vetor de 20 atributos \cite{survey}:
+\begin{itemize}
+    \item HOG (9 atributos): histograma de orientações de gradiente no quadro $t$, calculado com filtro $[-1, 0, 1]$ sem suavização e votação linear ponderada pela magnitude em 9 intervalos sobre $[0^\circ, 180^\circ)$ \cite{dalal2005}.
+    \item HOF (8 atributos): fluxo óptico denso entre quadros consecutivos via expansão polinomial de Farnebäck \cite{farneback2003} (\texttt{pyr\_scale=0.5}, \texttt{levels=3}, \texttt{winsize=15}, \texttt{iterations=3}, \texttt{poly\_n=5}, \texttt{poly\_sigma=1.2}), com votação linear em 8 direções sobre $[0^\circ, 360^\circ)$ \cite{dalal2006}, promediado em janela temporal centrada de 5 quadros.
+    \item Movimento local (3 atributos): velocidade média e velocidade máxima do fluxo óptico e diferença absoluta média de intensidade entre quadros consecutivos, agregadas na mesma janela de 5 quadros.
+\end{itemize}
+
+Todos os histogramas foram normalizados pela área da célula. Em seguida, foi aplicada a transformação $\log(1 + x)$ seguida de padronização z-score (\texttt{StandardScaler}) ajustada apenas sobre os vetores de treino \cite{tan2019}. Sobre esses vetores, foram ajustados dois detectores de \textit{outliers}:
+\begin{itemize}
+    \item LOF (\textit{Local Outlier Factor}) \cite{breunig2000}: executado em modo de novidade (\texttt{novelty=True}), com distância euclidiana e $k = 20$ vizinhos, ajustado em uma subamostra aleatória fixa de 60.000 vetores de treino (\texttt{SEED=42}). Também foi conduzida uma análise pós-hoc de sensibilidade para $k \in \{10, 20, 50, 100\}$, mantendo $k = 20$ como configuração principal.
+    \item Isolation Forest \cite{liu2008}: configurado com $t = 200$ árvores, subamostragem por árvore $\psi = 256$ (altura limite $l = \lceil \log_2 \psi \rceil = 8$) e \texttt{SEED=42}, ajustado sobre todos os vetores de treino.
+\end{itemize}
+
+O escore de anomalia de cada célula corresponde a $-\texttt{score\_samples}$, e o escore do quadro $t$ é obtido pelo máximo entre as 96 células.
+
+\subsubsection{Autoencoder Convolucional (CAE)}
+
+Baseado em Hasan et al.\ \cite{hasan2016}, foi implementado um \textit{autoencoder} convolucional 2D em PyTorch. Os quadros de ambos os subconjuntos foram redimensionados para $128 \times 192$ pixels (escala de cinza em $[0, 1]$) e empilhados em cuboides temporais de $T = 10$ quadros nos canais de entrada ($10 \times 128 \times 192$). No treino, foi aplicado aumento de dados temporal com passos $\Delta t \in \{1, 2, 3\}$, enquanto na validação e no teste foi utilizado apenas $\Delta t = 1$.
+
+O codificador possui 4 camadas \texttt{Conv2d} (\textit{kernel} $4 \times 4$, \textit{stride} 2, \textit{padding} 1) com $10 \to 64 \to 128 \to 256 \to 128$ canais (gargalo $128 \times 8 \times 12$), cada qual seguida de \texttt{BatchNorm2d} e \texttt{ReLU}. O decodificador é espelhado, com 4 camadas \texttt{ConvTranspose2d} e ativação \texttt{Sigmoid} na saída (2.382.858 parâmetros treináveis), utilizando inicialização de pesos Xavier \cite{hasan2016}. O treinamento utilizou perda MSE, otimizador \texttt{Adam} ($\text{lr} = 10^{-3}$, \texttt{weight\_decay} $= 10^{-5}$), escalonador \texttt{CosineAnnealingLR} (até $10^{-5}$), \textit{batch} de tamanho 32, 30 épocas e precisão mista (\texttt{AMP fp16}), salvando o \textit{checkpoint} de menor MSE na validação. Cada subconjunto foi treinado com 3 sementes independentes (\texttt{42}, \texttt{43} e \texttt{44}).
+
+Na inferência, o mapa de erro quadrático por pixel $e(x, y, t)$ de cada quadro $t$ resulta da média sobre todas as janelas de 10 quadros que o contêm. São calculados dois escores: o CAE (\textit{frame}), dado pela soma $e(t) = \sum_{x, y} e(x, y, t)$ \cite{hasan2016}, e o CAE (célula), dado pelo máximo do erro médio entre células de $16 \times 16$ pixels (grade $8 \times 12 = 96$ células).
 
 \subsection{Métricas de avaliação}
+\label{subsec:metricas}
+
+Os escores de cada clipe de teste foram suavizados por média móvel centrada de 9 quadros (\texttt{mode="nearest"}) e avaliados sob dois protocolos. No protocolo bruto, os escores suavizados de todos os vídeos de teste são concatenados diretamente. No protocolo normalizado por vídeo, cada clipe $v$ é reescalonado individualmente para o intervalo $[0, 1]$ via normalização Min-Max \cite{hasan2016}, dada por
+\begin{equation}
+    \tilde{s}_v(t) = \frac{s_v(t) - \min_{\tau} s_v(\tau)}{\max_{\tau} s_v(\tau) - \min_{\tau} s_v(\tau)}.
+    \label{eq:minmax}
+\end{equation}
+
+Em ambos os protocolos, a métrica principal é a AUC-ROC em nível de quadro concatenado (\textit{micro-AUC}), complementada por AP (\textit{Average Precision}), EER (\textit{Equal Error Rate}) e AUC individual por vídeo, excluindo os clipes 100\% anômalos (\textit{Ped1/Test014} e \textit{Ped2/Test008--011}). Para a classificação binária, o limiar foi fixado no percentil 95 (\texttt{P95}) dos escores suavizados da validação e aplicado aos escores brutos de teste para medir FPR, FNR, precisão, \textit{recall} e $F_1$, comparados ao classificador trivial que rotula todos os quadros como anômalos ($F_1^{\text{trivial}} = 0{,}719$ no \textit{Ped1} e $0{,}901$ no \textit{Ped2}). Para o CAE, todas as métricas são reportadas como média e desvio-padrão das 3 sementes.
 
 \subsection{Configuração de Ambiente}
+\label{subsec:ambiente}
 
-\section{Resultados}
+Os experimentos foram executados na plataforma Kaggle equipada com 4 vCPUs e 2 GPUs NVIDIA Tesla T4, utilizando Python, PyTorch, OpenCV, scikit-learn, SciPy, NumPy, Pandas e Matplotlib. A extração de descritores e os detectores clássicos utilizaram paralelismo em CPU, e o treinamento do CAE executou em paralelo nas duas GPUs, com inicialização prévia de pesos no \textit{thread} principal, seleção de dispositivo por \textit{thread} e gerador independente por \textit{DataLoader}.
+
+\section{Resultados e Discussão}
+\label{sec:resultados}
+
+\subsection{Desempenho quantitativo geral}
+
+A Tabela~\ref{tab:metricas_livres} e a Figura~\ref{fig:roc} consolidam o desempenho livre de limiar dos quatro modelos nos dois subconjuntos. O modelo vencedor inverte conforme o protocolo de pontuação. No protocolo bruto, o Isolation Forest obteve os maiores valores de AUC em ambos os subconjuntos (0,727 no \textit{Ped1} e 0,792 no \textit{Ped2}), seguido pelo CAE (célula) no \textit{Ped1} (0,689) e pelo LOF no \textit{Ped2} (0,762). No protocolo normalizado por vídeo, o CAE (\textit{frame}) atingiu o melhor desempenho em ambas as cenas, com AUC de 0,742 no \textit{Ped1} e 0,829 no \textit{Ped2} (EER de 0,312 e 0,226, respectivamente).
+
+\begin{table}[!htb]
+    \centering
+    \caption{Desempenho livre de limiar no \textit{UCSD Ped1} e \textit{Ped2} nos protocolos bruto e normalizado por vídeo (CAE reportado como média $\pm$ desvio-padrão das 3 sementes).}
+    \label{tab:metricas_livres}
+    \footnotesize
+    \setlength{\tabcolsep}{3.5pt}
+    \begin{tabular}{llcccccc}
+        \toprule
+        Subconjunto & Modelo & AUC bruto & AUC norm. & AP bruto & AP norm. & EER bruto & EER norm. \\
+        \midrule
+        \textit{Ped1} & LOF ($k=20$) & 0,645 & 0,643 & 0,651 & 0,660 & 0,386 & 0,392 \\
+                      & Isolation Forest & 0,727 & 0,713 & 0,755 & 0,737 & 0,343 & 0,339 \\
+                      & CAE (\textit{frame}) & 0,676 $\pm$ 0,001 & 0,742 $\pm$ 0,001 & 0,721 & 0,740 & 0,395 & 0,312 \\
+                      & CAE (célula) & 0,689 $\pm$ 0,001 & 0,697 $\pm$ 0,002 & 0,732 & 0,702 & 0,366 & 0,345 \\
+        \midrule
+        \textit{Ped2} & LOF ($k=20$) & 0,762 & 0,744 & 0,941 & 0,917 & 0,323 & 0,296 \\
+                      & Isolation Forest & 0,792 & 0,760 & 0,939 & 0,935 & 0,273 & 0,312 \\
+                      & CAE (\textit{frame}) & 0,688 $\pm$ 0,010 & 0,829 $\pm$ 0,009 & 0,914 & 0,955 & 0,421 & 0,226 \\
+                      & CAE (célula) & 0,752 $\pm$ 0,019 & 0,720 $\pm$ 0,014 & 0,932 & 0,901 & 0,306 & 0,314 \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\begin{figure}[!htb]
+    \centering
+    \includegraphics[width=0.72\textwidth]{../figuras/02_resultados/curvas_roc_ped1_ped2.png}
+    \caption{Curvas ROC dos quatro modelos nos subconjuntos \textit{Ped1} e \textit{Ped2} sob os protocolos bruto e normalizado por vídeo (semente 42).}
+    \label{fig:roc}
+\end{figure}
+
+O salto do CAE (\textit{frame}) ao normalizar por vídeo (+0,066 no \textit{Ped1} e +0,141 no \textit{Ped2}) ocorre porque a soma global do erro de reconstrução cresce com o número de pedestres presentes na cena. Ao concatenar vídeos com lotações diferentes sem normalização, quadros normais de clipes cheios superam quadros anômalos de clipes vazios, gerando o degrau observado na curva ROC bruta do \textit{Ped2} (Figura~\ref{fig:roc}). A normalização Min-Max remove essa diferença de patamar entre clipes e revela a separação intra-vídeo do CAE (\textit{frame}), que atingiu AUC de 1,000 em clipes individuais como \textit{Ped1/Test013}, \textit{Ped1/Test030}, \textit{Ped2/Test002}, \textit{Ped2/Test004} e \textit{Ped2/Test007}. Por outro lado, o LOF e o Isolation Forest já operam em escalas comparáveis entre clipes e sofrem leve queda na normalização por vídeo, em especial devido aos vídeos 100\% anômalos do \textit{Ped2}.
+
+Todos os modelos apresentaram AUC menor no \textit{Ped1} do que no \textit{Ped2}, reflexo da resolução inferior ($158 \times 238$) e da distorção de perspectiva que reduz a área dos objetos ao fundo. Em relação a Hasan et al.\ \cite{hasan2016}, que reportaram AUC normalizada de 0,810 no \textit{Ped1} e 0,900 no \textit{Ped2}, os valores do CAE (\textit{frame}) ficaram cerca de 7 pontos percentuais abaixo, diferença compatível com a rede mais compacta ($128 \times 192$) e o treinamento restrito a cada subconjunto (\textit{conventional}).
+
+\subsection{Avaliação operacional no limiar \texttt{P95}}
+
+A Tabela~\ref{tab:metricas_p95} e a Figura~\ref{fig:hist} mostram a transferência do limiar \texttt{P95} da validação para os escores brutos de teste. O Isolation Forest foi o único modelo que manteve o FPR próximo ao alvo nominal de 5\% em ambos os subconjuntos (5,9\% no \textit{Ped1} e 6,1\% no \textit{Ped2}), com precisão elevada (0,839 e 0,956), porém com \textit{recall} reduzido (0,240 e 0,292). No LOF, o limiar calibrou no \textit{Ped1} (FPR de 5,3\%, \textit{recall} de 0,066), mas subiu para 57,5\% de FPR no \textit{Ped2}.
+
+\begin{table}[!htb]
+    \centering
+    \caption{Desempenho operacional sobre os escores brutos de teste no limiar \texttt{P95} da validação ($F_1^{\text{trivial}} = 0{,}719$ no \textit{Ped1} e $0{,}901$ no \textit{Ped2}).}
+    \label{tab:metricas_p95}
+    \footnotesize
+    \setlength{\tabcolsep}{5pt}
+    \begin{tabular}{llccccc}
+        \toprule
+        Subconjunto & Modelo & FPR & FNR & Precisão & \textit{Recall} & $F_1$ \\
+        \midrule
+        \textit{Ped1} & LOF ($k=20$) & 5,3\% & 93,4\% & 0,614 & 0,066 & 0,119 \\
+                      & Isolation Forest & 5,9\% & 76,0\% & 0,839 & 0,240 & 0,373 \\
+                      & CAE (\textit{frame}) & 33,7\% & 47,5\% & 0,667 & 0,525 & 0,588 \\
+                      & CAE (célula) & 14,5\% & 64,9\% & 0,757 & 0,351 & 0,480 \\
+        \midrule
+        \textit{Ped2} & LOF ($k=20$) & 57,5\% & 19,8\% & 0,864 & 0,802 & 0,832 \\
+                      & Isolation Forest & 6,1\% & 70,8\% & 0,956 & 0,292 & 0,447 \\
+                      & CAE (\textit{frame}) & 94,0\% & 0,0\% & 0,829 & 1,000 & 0,906 \\
+                      & CAE (célula) & 47,0\% & 19,6\% & 0,886 & 0,804 & 0,843 \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\begin{figure}[!htb]
+    \centering
+    \includegraphics[width=0.92\textwidth]{../figuras/02_resultados/histogramas_escores_limiar.png}
+    \caption{Distribuição dos escores brutos na validação e no teste (normal e anômalo) frente ao limiar \texttt{P95} fixado na validação.}
+    \label{fig:hist}
+\end{figure}
+
+No CAE (\textit{frame}), o efeito de lotação entre \textit{Train014--016} e os vídeos de teste deslocou os escores normais do \textit{Ped2} para a direita do limiar \texttt{P95} (Figura~\ref{fig:hist}), resultando em FPR de 94,0\% e \textit{recall} de 1,000 ($F_1 = 0{,}906$, praticamente igual ao $F_1^{\text{trivial}}$ de 0,901). A agregação local do CAE (célula) reduziu esse deslocamento em ambos os subconjuntos, cortando o FPR para 14,5\% no \textit{Ped1} e 47,0\% no \textit{Ped2} e elevando a AUC bruta em relação ao CAE (\textit{frame}).
+
+\subsection{Análise temporal e localização espacial}
+
+A Figura~\ref{fig:temporal} apresenta a evolução temporal dos escores normalizados em quatro clipes representativos. O CAE (\textit{frame}) acompanhou de forma mais suave a entrada das anomalias, inclusive nos dois trechos disjuntos de \textit{Ped1/Test005}. Em contrapartida, o operador máximo espacial gerou picos espúrios em quadros normais no LOF (\textit{Ped1/Test003}, próximo ao quadro 80) e no CAE (célula) (\textit{Ped2/Test001}, próximo ao quadro 35), explicando a queda do CAE (célula) no protocolo normalizado.
+
+\begin{figure}[!htb]
+    \centering
+    \includegraphics[width=0.88\textwidth]{../figuras/02_resultados/escores_temporais_exemplos.png}
+    \caption{Evolução temporal dos escores normalizados por vídeo frente às faixas de anomalia oficiais (\textit{ground truth}) em clipes de \textit{Ped1} e \textit{Ped2}.}
+    \label{fig:temporal}
+\end{figure}
+
+Os mapas espaciais da Figura~\ref{fig:mapa} esclarecem as diferenças entre os métodos. No \textit{Ped2}, o LOF isolou com precisão a bicicleta em \textit{Test001} e o veículo em \textit{Test004}, mas no \textit{Ped1} (\textit{Test003}) produziu disparos espúrios sobre regiões de fundo e árvores, onde pequenas flutuações de ruído destoam de células quase estáticas. O Isolation Forest evitou esses falsos disparos de fundo e manteve a ativação concentrada na calçada, ainda que de modo mais difuso sobre pedestres rápidos. O CAE localizou bem veículos e objetos maiores (\textit{Ped1/Test019} e \textit{Ped2/Test004}), mas apresentou bordas residuais de erro em torno de pedestres normais, confirmando a dependência do CAE (\textit{frame}) em relação à densidade da multidão.
+
+\begin{figure}[!htb]
+    \centering
+    \includegraphics[width=0.82\textwidth]{../figuras/02_resultados/mapa_localizacao_anomalias.png}
+    \caption{Comparação espacial em quadros anômalos com máscara oficial: quadro original com contorno \textit{ground truth} (laranja) e mapas de escore do LOF, do Isolation Forest e do CAE.}
+    \label{fig:mapa}
+\end{figure}
+
+\subsection{Convergência do CAE e sensibilidade do LOF}
+
+As curvas de treinamento do CAE (Figura~\ref{fig:treino_cae}) mostram oscilações iniciais até cerca da época 13, seguidas de estabilização sob o escalonador cosseno até o mínimo de validação na época 29 ou 30, sem sinal de \textit{overfitting}. O MSE de validação terminou abaixo do MSE de treino em todas as sementes devido ao aumento temporal ($\Delta t \in \{1, 2, 3\}$) aplicado apenas no treino, e a baixa dispersão entre sementes (Tabela~\ref{tab:metricas_livres}) indica treinamento estável.
+
+\begin{figure}[!htb]
+    \centering
+    \includegraphics[width=0.88\textwidth]{../figuras/02_resultados/curvas_treino_cae.png}
+    \caption{Curvas de perda MSE de treino e validação do CAE nas 3 sementes em \textit{Ped1} e \textit{Ped2}, destacando a melhor época na validação.}
+    \label{fig:treino_cae}
+\end{figure}
+
+Na análise pós-hoc de sensibilidade do LOF (Figura~\ref{fig:sens_lof}), a AUC decaiu de forma monotônica com o aumento do número de vizinhos $k$ de 10 para 100 tanto no protocolo bruto (de 0,660 para 0,584 no \textit{Ped1} e de 0,769 para 0,723 no \textit{Ped2}) quanto no normalizado (de 0,639 para 0,577 no \textit{Ped1} e de 0,758 para 0,703 no \textit{Ped2}). Vizinhanças maiores suavizam a densidade local das células e diluem desvios localizados, confirmando que valores menores de $k$ são mais adequados nesse espaço de atributos.
+
+\begin{figure}[!htb]
+    \centering
+    \includegraphics[width=0.85\textwidth]{../figuras/02_resultados/sensibilidade_lof_k.png}
+    \caption{Análise pós-hoc de sensibilidade da AUC-ROC do LOF em função do número de vizinhos $k \in \{10, 20, 50, 100\}$.}
+    \label{fig:sens_lof}
+\end{figure}
 
 \section{Conclusão}
 
